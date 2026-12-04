@@ -9,16 +9,18 @@ const config: Config = {
     extend: {
       colors: {
         columbia: {
-          50: '#f0f7ff',
-          100: '#e0efff',
-          200: '#b9dfff',
-          300: '#7cc4ff',
-          400: '#36a5ff',
-          500: '#0c87f2',
-          600: '#006fcf',
-          700: '#0058a7',
-          800: '#004a8a',
-          900: '#003d72',
+          // Light lavender. (The scale keeps the name "columbia" so every existing color
+          // class picks up the new palette without further edits.)
+          50: '#f8f5ff',
+          100: '#f0eaff',
+          200: '#e2d8fb',
+          300: '#cdbdf6',
+          400: '#b29cef',
+          500: '#9780e6',
+          600: '#7c5fd3',
+          700: '#6849b8',
+          800: '#553b97',
+          900: '#432f76',
         },
       },
     },

@@ -139,6 +139,13 @@ export default function Home() {
   // describes (e.g. a Public Blob store) takes longer to read than a 5-second banner.
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  // On a phone or narrow window the sidebar starts closed, so the chat gets the room.
+  useEffect(() => {
+    // A one-time read of the screen size after the first render: reading it during render
+    // would make the server's page and the browser's page disagree.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (window.matchMedia('(max-width: 1023px)').matches) setSidebarOpen(false);
+  }, []);
   const [sidebarWidth, setSidebarWidth] = useState(320); // Default 320px (was w-80 = 20rem = 320px)
   const [isResizing, setIsResizing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -848,7 +855,7 @@ export default function Home() {
               onMouseDown={handleMouseDown}
               className="absolute top-0 right-0 w-1 h-full cursor-col-resize hover:bg-columbia-400 transition-colors group"
               style={{
-                backgroundColor: isResizing ? '#93c5fd' : 'transparent'
+                backgroundColor: isResizing ? '#cdbdf6' : 'transparent'
               }}
             >
               <div className="absolute top-0 right-0 w-1 h-full group-hover:w-1 group-hover:bg-columbia-500" />

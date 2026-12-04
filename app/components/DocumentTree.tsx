@@ -4,15 +4,19 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  FileSpreadsheet,
   FileText,
   Folder,
   FolderOpen,
   FolderPlus,
   Pencil,
+  Presentation,
+  Search,
   Trash2,
   X,
 } from 'lucide-react';
 import { useMemo, useRef, useState, type DragEvent } from 'react';
+import { fileKind, folderColorIndex, matchesQuery, type FileKind } from '@/lib/doc-style';
 import { isImeComposing } from '@/lib/keyboard';
 import {
   baseName,
@@ -136,6 +140,27 @@ function buildTree(documents: Document[], folders: string[]): TreeNode {
   return root;
 }
 
+/** Folder icon colors, one per course (see folderColorIndex). Full class names, for Tailwind. */
+const FOLDER_COLORS = [
+  'text-violet-500',
+  'text-rose-400',
+  'text-emerald-500',
+  'text-amber-500',
+  'text-sky-500',
+  'text-fuchsia-500',
+];
+
+/** The icon for a file, by kind: a different shape and color for each. */
+function FileIcon({ name, selected }: { name: string; selected: boolean }) {
+  const kind: FileKind = fileKind(name);
+  const base = 'w-4 h-4 flex-shrink-0';
+  if (kind === 'slides') return <Presentation className={`${base} text-orange-500`} />;
+  if (kind === 'sheet') return <FileSpreadsheet className={`${base} text-emerald-600`} />;
+  const color =
+    kind === 'pdf' ? 'text-red-500' : kind === 'word' ? 'text-sky-600' : selected ? 'text-columbia-600' : 'text-slate-500';
+  return <FileText className={`${base} ${color}`} />;
+}
+
 /** An inline folder-name field: Enter saves, Escape or clicking away cancels. */
 function NameInput({
   initial,
@@ -192,7 +217,20 @@ export default function DocumentTree({
   const [error, setError] = useState<string | null>(null);
   const busy = working !== null; // see the `working` prop
 
-  const tree = useMemo(() => buildTree(documents, folders), [documents, folders]);
+  const [query, setQuery] = useState('');
+  const searching = query.trim() !== '';
+
+  // While searching, show only matching documents (and the folders that hold them).
+  const tree = useMemo(
+    () =>
+      searching
+        ? buildTree(
+            documents.filter((d) => matchesQuery(d.filename, query)),
+            [],
+          )
+        : buildTree(documents, folders),
+    [documents, folders, query, searching],
+  );
 
   const expand = (path: string) => {
     if (path) setExpandedFolders((prev) => new Set(prev).add(path));
@@ -418,7 +456,7 @@ export default function DocumentTree({
           onDragStart={(e) => startDrag(e, { kind: 'document', id: doc.id })}
           onDragEnd={endDrag}
           className={`flex items-center gap-2.5 px-3 py-2.5 hover:bg-columbia-50 group transition-colors ${
-            isSelected ? 'bg-blue-50/50' : 'bg-white'
+            isSelected ? 'bg-columbia-50' : 'bg-white'
           } ${isDragged ? 'opacity-50' : ''}`}
           style={{ paddingLeft }}
         >
@@ -432,7 +470,7 @@ export default function DocumentTree({
           >
             {isSelected && <Check className="w-3.5 h-3.5 text-white font-bold" />}
           </div>
-          <FileText className={`w-4 h-4 flex-shrink-0 ${isSelected ? 'text-columbia-600' : 'text-slate-500'}`} />
+          <FileIcon name={node.name} selected={isSelected} />
           <div className="flex-1 min-w-0" title={`${doc.filename}\n${doc.chunks} chunk${doc.chunks !== 1 ? 's' : ''}`}>
             <p
               className={`text-sm truncate cursor-pointer hover:text-columbia-600 transition-colors font-medium ${
@@ -459,7 +497,8 @@ export default function DocumentTree({
     }
 
     if (node.type === 'folder') {
-      const isExpanded = expandedFolders.has(node.path);
+      const isExpanded = searching || expandedFolders.has(node.path);
+      const folderColor = FOLDER_COLORS[folderColorIndex(node.path)];
       const folderDocIds = node.documentIds;
       const allFolderSelected = folderDocIds.length > 0 && folderDocIds.every((id) => selectedIds.includes(id));
       const someFolderSelected = folderDocIds.some((id) => selectedIds.includes(id)) && !allFolderSelected;
@@ -494,9 +533,9 @@ export default function DocumentTree({
                 <ChevronRight className="w-4 h-4 text-slate-600 flex-shrink-0" />
               )}
               {isExpanded ? (
-                <FolderOpen className="w-4 h-4 text-amber-500 flex-shrink-0" />
+                <FolderOpen className={`w-4 h-4 ${folderColor} flex-shrink-0`} />
               ) : (
-                <Folder className="w-4 h-4 text-amber-500 flex-shrink-0" />
+                <Folder className={`w-4 h-4 ${folderColor} flex-shrink-0`} />
               )}
               {isRenaming ? (
                 <NameInput initial={node.name} onSubmit={submitName} onCancel={() => setEditing(null)} />
@@ -618,6 +657,22 @@ export default function DocumentTree({
           </>
         )}
       </div>
+      {documents.length > 0 && (
+        <div className="relative border-b border-slate-200 bg-white">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setQuery('');
+            }}
+            placeholder="Search documents"
+            aria-label="Search documents"
+            className="w-full pl-9 pr-3 py-2 text-sm bg-transparent focus:outline-none focus:bg-columbia-50 placeholder:text-slate-400"
+          />
+        </div>
+      )}
       {error && (
         <div role="alert" className="flex items-start gap-2 px-3 py-2 text-xs text-red-700 bg-red-50 border-b border-red-200">
           <span className="flex-1">{error}</span>
@@ -630,6 +685,9 @@ export default function DocumentTree({
         {editing?.mode === 'create' && editing.parent === TOP_LEVEL && createRow(TOP_LEVEL, 0)}
         {tree.children.map((child) => renderNode(child, 0))}
       </div>
+      {searching && tree.children.length === 0 && (
+        <p className="text-sm text-slate-400 text-center py-4">No documents match “{query.trim()}”.</p>
+      )}
       {isEmpty && !editing && (
         <p className="text-sm text-slate-400 text-center py-4">
           No documents yet. Upload some to get started!
